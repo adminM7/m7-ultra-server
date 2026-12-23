@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M7 ค่าย — Real Server & Studio</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<!-- Auth Gate (ตั้งรหัสผ่านครั้งแรก / ล็อกอินเข้าแก้ไขเซิร์ฟเวอร์) -->
+<div id="authGate">
+  <div class="gate-card">
+    <div class="gate-title" id="authGateTitle">🔐 M7 Server Security</div>
+    <div class="gate-sub" id="authGateSub">กำลังตรวจสอบสถานะเซิร์ฟเวอร์...</div>
+    <div id="serverNameField" class="field-group" style="display:none;">
+      <label>ชื่อเซิร์ฟเวอร์</label>
+      <input type="text" id="authServerName" class="input-box" placeholder="M7 ค่าย Server" />
+    </div>
+    <div class="field-group">
+      <label id="authPassLabel">รหัสผ่านเซิร์ฟเวอร์</label>
+      <input type="password" id="authPasswordInput" class="input-box" placeholder="กรอกรหัสผ่าน (อย่างน้อย 4 ตัวอักษร)" onkeydown="if(event.key==='Enter')submitAuthGate()" />
+    </div>
+    <div id="authConfirmField" class="field-group" style="display:none;">
+      <label>ยืนยันรหัสผ่านอีกครั้ง</label>
+      <input type="password" id="authPasswordConfirm" class="input-box" placeholder="กรอกรหัสผ่านเดิมอีกครั้ง" onkeydown="if(event.key==='Enter')submitAuthGate()" />
+    </div>
+    <button class="btn-primary" style="width:100%;justify-content:center;padding:10px;" id="authSubmitBtn" onclick="submitAuthGate()">ยืนยัน</button>
+    <div class="gate-err" id="authGateErr"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".zip,.html,.htm,application/zip" style="display:none" />
+
+<header>
+  <div class="brand">
+    <div class="logo">M7</div>
+    <span id="brandTitle">M7 ค่าย</span>
+    <span class="badge">REAL SERVER v2</span>
+    <span id="serverStatusPill" class="server-pill offline">⏳ กำลังเช็กเซิร์ฟเวอร์...</span>
+  </div>
+  <div class="top-actions">
+    <button onclick="openModal('projectsModal')">📂 โปรเจกต์บนเซิร์ฟเวอร์ (<span id="savedCount">0</span>)</button>
+    <button onclick="openModal('passwordModal')">🔑 เปลี่ยนรหัสเซิร์ฟเวอร์</button>
+    <button class="btn-danger" onclick="logoutServer()">🚪 ล็อก/ออก</button>
+    <button class="btn-primary" onclick="triggerFilePick()">+ อัปโหลด ZIP/HTML</button>
+  </div>
+</header>
+
+<div id="linkBar" class="link-bar">
+  <span class="status-dot"></span>
+  <span class="badge">☁️ บันทึกบน Server จริง</span>
+  <select id="linkExpirySelect" class="expiry-select-inline" onchange="saveToServer(true)">
+    <option value="perm" selected>♾️ ไม่หมดอายุ</option>
+    <option value="1d">⏳ 1 วัน</option>
+    <option value="1y">📅 1 ปี</option>
+  </select>
+  <input type="text" id="shareUrlInput" class="link-input" readonly placeholder="ลิงก์จริงจะแสดงที่นี่..." />
+  <button class="btn-primary" onclick="copyShareUrl()">📋 คัดลอกลิงก์</button>
+  <button class="btn-info" onclick="openLiveUrl()">🌐 เปิดเว็บจริง (/p/)</button>
+  <button class="btn-success" onclick="saveToServer(false)">💾 บันทึกขึ้น Server</button>
+</div>
+
+<div class="workspace">
+  <div id="emptyState" class="empty-state">
+    <div class="drop-card">
+      <h2>M7 ค่าย — ระบบรัน Server จริง + ตั้งรหัสผ่านแก้ไข</h2>
+      <p>อัปโหลดไฟล์ ZIP หรือ HTML เพื่อเก็บและรันบนเซิร์ฟเวอร์จริงของคุณ พร้อมลิงก์เปิดใช้งานได้ทันทีจากทุกเครื่อง</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn-primary" style="padding:11px 18px;font-size:14px;" onclick="triggerFilePick()">📁 เลือกไฟล์ ZIP / HTML</button>
+        <button style="padding:11px 16px;font-size:14px;" onclick="createStarterProject()">✨ สร้างโปรเจกต์ตัวอย่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <aside id="pane-files" class="pane">
+    <div class="pane-header">
+      <span>โครงสร้างไฟล์</span>
+      <button style="padding:4px 8px;font-size:11px;" onclick="renameProject()">🏷️ ชื่อโปรเจกต์</button>
+    </div>
+    <div class="file-toolbar">
+      <button class="btn-primary" onclick="createNewFile('index.html')">+ HTML</button>
+      <button class="btn-primary" onclick="createNewFile('style.css')">+ CSS</button>
+      <button class="btn-primary" onclick="createNewFile('app.js')">+ JS</button>
+      <button onclick="createNewFile()">+ ไฟล์ใหม่</button>
+    </div>
+    <div id="fileList" class="file-list"></div>
+  </aside>
+
+  <section id="pane-code" class="pane">
+    <div class="pane-header">
+      <span id="currentFileName">ยังไม่ได้เลือกไฟล์</span>
+      <div style="display:flex;gap:5px;">
+        <button id="deleteFileBtn" class="btn-danger" style="padding:4px 8px;font-size:11px;display:none;" onclick="deleteSelectedFile()">🗑️ ลบ</button>
+        <button id="editToggleBtn" style="padding:4px 10px;font-size:11px;display:none;" onclick="toggleEditMode()">✏️ แก้ไข</button>
+        <button id="runEditedBtn" class="btn-success" style="padding:4px 10px;font-size:11px;display:none;" onclick="applyEditedCode()">▶ บันทึก & รัน</button>
+      </div>
+    </div>
+    <div class="code-area">
+      <pre id="codeViewer">เลือกไฟล์ทางซ้ายเพื่อดูหรือแก้ไขโค้ด...</pre>
+      <textarea id="codeEditor" spellcheck="false"></textarea>
+    </div>
+  </section>
+
+  <section id="pane-preview" class="pane">
+    <div class="pane-header">
+      <span>Live Preview (รันจริง)</span>
+      <button class="btn-success" style="padding:4px 8px;font-size:11px;" onclick="runPreview()">▶ รันใหม่</button>
+    </div>
+    <div class="preview-stage">
+      <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin allow-downloads"></iframe>
+    </div>
+  </section>
+</div>
+
+<!-- Projects Modal -->
+<div id="projectsModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>📂 โปรเจกต์ที่เก็บอยู่บนเซิร์ฟเวอร์จริง</span>
+      <button onclick="closeModal('projectsModal')">✕</button>
+    </div>
+    <div class="modal-body" id="projectsListContainer"></div>
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div id="passwordModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <span>🔑 เปลี่ยนรหัสผ่านแก้ไขเซิร์ฟเวอร์</span>
+      <button onclick="closeModal('passwordModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-box">รหัสผ่านจะถูกเข้ารหัสด้วย scrypt + random salt และเก็บไว้ในไฟล์ <code>data/config.json</code> บนเซิร์ฟเวอร์</div>
+      <div class="field-group">
+        <label>รหัสผ่านเดิม</label>
+        <input id="oldPassInput" type="password" class="input-box" placeholder="รหัสผ่านเดิม" />
+      </div>
+      <div class="field-group">
+        <label>รหัสผ่านใหม่</label>
+        <input id="newPassInput" type="password" class="input-box" placeholder="อย่างน้อย 4 ตัวอักษร" />
+      </div>
+      <button class="btn-primary" style="width:100%;justify-content:center;" onclick="changeServerPassword()">💾 บันทึกรหัสผ่านใหม่</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="./app.js"></script>
+</body>
+</html>
